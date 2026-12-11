@@ -110,7 +110,7 @@ def apply_ultron_voice_warp(
          simulating the internal reflections of a vibranium vocal chassis.
       2. Sub-octave harmonic underlay: deepens fundamental frequencies (60Hz - 110Hz).
       3. Warm soft-knee analog saturation (tanh) introducing subtle mechanical rasp.
-      4. Balanced wet/dry mixing preserving 100% speech intelligibility in both English & Hindi.
+      4. Balanced wet/dry mixing preserving 100% speech intelligibility in English, Hindi, and Tamil.
     """
     if audio.size == 0:
         return audio
@@ -408,6 +408,37 @@ class Pyttsx3TTSEngine:
 
 # ── Dynamic Language-Aware Neural Voice Routing ─────────────────────────────
 
+_HINGLISH_MARKERS = frozenset({
+    "haan", "nahi", "nahin", "kya", "kaise", "kaisa", "kaisi", "karenge",
+    "karna", "karo", "kijiye", "kariye", "theek", "thik", "accha", "achha",
+    "bataiye", "batao", "hum", "aap", "mera", "meri", "mere", "aapka", "aapki",
+    "namaste", "namaskar", "shukriya", "dhanyawad", "alvida", "kholo", "chalu",
+    "band", "roko", "aaj", "kal", "abhi", "zaroor", "bolo", "boliye", "kripya",
+    "sunao", "suno", "madad", "chahiye", "raha", "rahe", "rahi", "hoga", "hogi",
+})
+
+_TANGLISH_MARKERS = frozenset({
+    "vanakkam", "nandri", "enna", "eppadi", "epdi", "irukinga", "irukkeenga",
+    "irukku", "iruku", "sollu", "sollunga", "pannu", "pannunga", "seiyunga",
+    "kaattu", "kaattunga", "konjam", "nalla", "seri", "sari", "aama", "aamaa",
+    "illa", "illai", "ponga", "vaa", "vaanga", "paaru", "paarunga", "edhu",
+    "enge", "enga", "eppo", "yaar", "ethuku", "theriyum", "theriyala",
+    "pudikkum", "venum", "vendaam", "kidaikkuma", "mudiyuma", "inniki",
+    "innaiku", "naalaiku", "namma", "naan", "neenga", "unga", "ennoda",
+    "unnoda", "pesu", "pesunga", "kelu", "kelunga", "thaan", "solla",
+})
+
+
+def is_tamil_content(text: str) -> bool:
+    """Detects Tamil script (U+0B80..U+0BFF) or conversational Tamil / Tanglish phrasing."""
+    if not text:
+        return False
+    if re.search(r"[\u0B80-\u0BFF]", text):
+        return True
+    words = set(re.findall(r"\b[a-zA-Z]+\b", text.lower()))
+    return len(words.intersection(_TANGLISH_MARKERS)) >= 2
+
+
 def is_hindi_content(text: str) -> bool:
     """Detects Devanagari script or conversational Hindi / Hinglish phrasing."""
     if not text:
@@ -416,27 +447,43 @@ def is_hindi_content(text: str) -> bool:
     if re.search(r"[\u0900-\u097F]", text):
         return True
     # 2. Conversational Hindi / Hinglish vocabulary markers
-    hinglish_markers = {
-        "haan", "nahi", "nahin", "kya", "kaise", "kaisa", "kaisi", "karenge",
-        "karna", "karo", "kijiye", "kariye", "theek", "thik", "accha", "achha",
-        "bataiye", "batao", "hum", "aap", "mera", "meri", "mere", "aapka", "aapki",
-        "namaste", "namaskar", "shukriya", "dhanyawad", "alvida", "kholo", "chalu",
-        "band", "roko", "aaj", "kal", "abhi", "zaroor", "bolo", "boliye", "kripya",
-        "sunao", "suno", "madad", "chahiye", "raha", "rahe", "rahi", "hoga", "hogi"
-    }
     words = set(re.findall(r"\b[a-zA-Z]+\b", text.lower()))
-    return len(words.intersection(hinglish_markers)) >= 2
+    return len(words.intersection(_HINGLISH_MARKERS)) >= 2
+
+
+def detect_speech_language(text: str) -> str:
+    """Return 'ta' for Tamil/Tanglish, 'hi' for Hindi/Hinglish, or 'en' otherwise."""
+    if not text:
+        return "en"
+    if re.search(r"[\u0B80-\u0BFF]", text):
+        return "ta"
+    if re.search(r"[\u0900-\u097F]", text):
+        return "hi"
+    words = set(re.findall(r"\b[a-zA-Z]+\b", text.lower()))
+    ta_hits = len(words.intersection(_TANGLISH_MARKERS))
+    hi_hits = len(words.intersection(_HINGLISH_MARKERS))
+    if ta_hits >= 2 and ta_hits >= hi_hits:
+        return "ta"
+    if hi_hits >= 2:
+        return "hi"
+    return "en"
+
+
+def _is_female_voice(voice_name: str) -> bool:
+    v_lower = (voice_name or "").lower()
+    return any(f in v_lower for f in (
+        "aria", "jenny", "swara", "pallavi", "female", "kore", "aoede", "friday", "nova"
+    ))
 
 
 def resolve_voice_for_text(text: str, default_voice: str) -> str:
     """Dynamically routes text to an appropriate high-fidelity neural voice."""
-    if is_hindi_content(text):
-        v_lower = (default_voice or "").lower()
-        # If user selected a female assistant voice (FRIDAY, Nova), use Swara
-        if any(f in v_lower for f in ("aria", "jenny", "swara", "female", "kore", "aoede", "friday", "nova")):
-            return "hi-IN-SwaraNeural"
-        # For Ultron and other male personas, use deep commanding Madhur Neural
-        return "hi-IN-MadhurNeural"
+    lang = detect_speech_language(text)
+    is_female = _is_female_voice(default_voice)
+    if lang == "ta":
+        return "ta-IN-PallaviNeural" if is_female else "ta-IN-ValluvarNeural"
+    if lang == "hi":
+        return "hi-IN-SwaraNeural" if is_female else "hi-IN-MadhurNeural"
     return default_voice
 
 
@@ -502,8 +549,11 @@ class EdgeTTSEngine:
                     try:
                         chunk_voice = resolve_voice_for_text(c, active_voice)
                         chunk_pitch = active_pitch
-                        if "hi-in" in chunk_voice.lower():
+                        cv_lower = chunk_voice.lower()
+                        if "hi-in-madhur" in cv_lower or "ta-in-valluvar" in cv_lower:
                             chunk_pitch = "-15Hz"
+                        elif "hi-in-swara" in cv_lower or "ta-in-pallavi" in cv_lower:
+                            chunk_pitch = "+0Hz"
                         return await asyncio.wait_for(
                             self._synth_chunk(c, chunk_voice, active_rate, chunk_pitch),
                             timeout=25.0

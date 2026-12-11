@@ -133,9 +133,10 @@ def set_overdrive_mode(enable: bool = True) -> str:
     else:
         lines.append(f"* OS Power Management: Applied platform performance profiles for {_OS}.")
 
+    from memory.config_manager import get_user_name
     lines.append("=" * 55)
     lines.append(
-        "All cores unlocked. Hardware throttling suppressed, Boss."
+        f"All cores unlocked. Hardware throttling suppressed, {get_user_name()}."
         if enable else
         "Standard thermal thresholds and acoustic profiles re-established."
     )

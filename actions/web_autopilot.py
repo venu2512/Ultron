@@ -125,8 +125,9 @@ def price_hunter(product_query: str) -> str:
         for i, r in enumerate(results[:5], 1):
             lines.append(f"{i}. {r.get('title')[:60]}")
             lines.append(f"   URL: {r.get('url')[:65]}")
+        from memory.config_manager import get_user_name
         lines.append("─" * 50)
-        lines.append("Market assessment concluded, Boss. Directly inspect candidate URLs for real-time inventory.")
+        lines.append(f"Market assessment concluded, {get_user_name()}. Directly inspect candidate URLs for real-time inventory.")
         return "\n".join(lines)
 
     report = [
@@ -137,8 +138,9 @@ def price_hunter(product_query: str) -> str:
     for i, deal in enumerate(extracted_deals[:6], 1):
         report.append(f"{i}. {deal['price']:<9} | {deal['title']} ({deal['source']})")
 
+    from memory.config_manager import get_user_name
     report.append("─" * 50)
-    report.append("Market assessment concluded, Boss. Top candidates filtered.")
+    report.append(f"Market assessment concluded, {get_user_name()}. Top candidates filtered.")
     return "\n".join(report)
 
 
@@ -177,8 +179,9 @@ def summarize_web_page(url_str: str) -> str:
         for i, p in enumerate(paragraphs[:6], 1):
             report.append(f"{i}. {p[:180]}...")
 
+        from memory.config_manager import get_user_name
         report.append("─" * 50)
-        report.append("Full source ingested into workstation memory, Boss.")
+        report.append(f"Full source ingested into workstation memory, {get_user_name()}.")
         return "\n".join(report)
 
     except Exception as e:
@@ -238,8 +241,9 @@ def deep_web_research(topic: str) -> str:
             if link:
                 dossier.append(f"    Source: {link}\n")
 
+    from memory.config_manager import get_user_name
     dossier.append("─" * 50)
-    dossier.append("Research synthesized and ready for tactical analysis, Boss.")
+    dossier.append(f"Research synthesized and ready for tactical analysis, {get_user_name()}.")
     return "\n".join(dossier)
 
 
@@ -332,9 +336,10 @@ def flight_autopilot(
         lines.append("  * Non-stop route monitored. Top carriers: IndiGo, Air India, Vistara, Akasa")
         lines.append("  * Typical duration: ~2h 10m | Direct departures available throughout day")
 
+    from memory.config_manager import get_user_name
     lines.append("-" * 55)
     lines.append(f"Direct Booking Gateway Launched: {booking_url}")
-    lines.append("Pre-filled booking manifest is ready on your workstation display, Boss. 1 click to confirm.")
+    lines.append(f"Pre-filled booking manifest is ready on your workstation display, {get_user_name()}. 1 click to confirm.")
 
     return "\n".join(lines)
 

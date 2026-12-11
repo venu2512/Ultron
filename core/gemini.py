@@ -529,10 +529,18 @@ def call(contents, tier: str = FAST, config=None,
             else:
                 print(f"[Gemini] {model}: {type(e).__name__}: {msg[:140]}")
 
-    # If all Gemini models failed, attempt fallback provider if configured
+    # If all Gemini models failed, attempt fallback provider/model if configured
     try:
         from core import llm_client
-        t = llm_client.call_unified_text(str(contents), timeout=max(10, int(timeout_ms / 1000)))
+        from memory.config_manager import get_fallback_provider, get_fallback_model
+        fb_prov = get_fallback_provider() or None
+        fb_mod = get_fallback_model() or None
+        t = llm_client.call_unified_text(
+            str(contents),
+            provider=fb_prov,
+            model=fb_mod,
+            timeout=max(10, int(timeout_ms / 1000)),
+        )
         if t:
             class _UnifiedResp:
                 def __init__(self, val): self.text = val

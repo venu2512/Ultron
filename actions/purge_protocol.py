@@ -261,8 +261,9 @@ def execute_purge(include_recycle_bin: bool = True, include_dev: bool = True) ->
     else:
         summary = f"Total reclaimed: {mb_freed:.1f} MB across {freed_count:,} items."
 
+    from memory.config_manager import get_user_name
     lines.append(summary)
-    lines.append("Workstation storage optimized and cleansed, Boss.")
+    lines.append(f"Workstation storage optimized and cleansed, {get_user_name()}.")
     return "\n".join(lines)
 
 

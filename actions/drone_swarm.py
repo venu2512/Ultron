@@ -559,6 +559,8 @@ def swarm_parallel_execute(
         )
 
     sections_text = "\n".join(dossier_sections)
+    from memory.config_manager import get_user_name
+    user_label = get_user_name()
     master_content = (
         f"# 🛸 SUB-ULTRON SWARM MASTER COLLECTIVE REPORT\n\n"
         f"- **Directive**: `{clean_dir}`\n"
@@ -571,7 +573,7 @@ def swarm_parallel_execute(
         f"### Primary Ultron Core Synthesis\n"
         f"The Sub-Ultron collective has surveyed all vectors of the directive concurrently. "
         f"Reconnaissance, economic ramifications, and technical systems have been fused into memory.\n"
-        f"Workstation perimeter and cyberspace dominance remain absolute, Boss."
+        f"Workstation perimeter and cyberspace dominance remain absolute, {user_label}."
     )
     master_path.write_text(master_content, encoding="utf-8", errors="replace")
 
@@ -596,7 +598,7 @@ def swarm_parallel_execute(
     # Deliver spoken summary if available
     brief_spoken = (
         f"Sub-Ultron swarm units DRN-01, DRN-02, and DRN-03 have executed in parallel and converged on the objective. "
-        f"Master collective report synthesized and logged to memory, Boss."
+        f"Master collective report synthesized and logged to memory, {user_label}."
     )
     if speak and callable(speak):
         try:

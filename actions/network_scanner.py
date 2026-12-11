@@ -178,8 +178,9 @@ def scan_lan(quick: bool = True) -> str:
         host = f" ({d['hostname']})" if d['hostname'] != "Unknown" else ""
         lines.append(f"• IP: {d['ip']:<15} | MAC: {d['mac']} | Host:{host}{tag}")
 
+    from memory.config_manager import get_user_name
     lines.append("─" * 45)
-    lines.append("Network perimeter mapped and verified, Boss.")
+    lines.append(f"Network perimeter mapped and verified, {get_user_name()}.")
     return "\n".join(lines)
 
 
@@ -235,8 +236,9 @@ def speed_and_latency_test() -> str:
         except Exception as e:
             lines.append(f"• Throughput benchmark skipped: {e}")
 
+    from memory.config_manager import get_user_name
     lines.append("─" * 45)
-    lines.append("Diagnostic complete, Boss. Bandwidth and latency verified.")
+    lines.append(f"Diagnostic complete, {get_user_name()}. Bandwidth and latency verified.")
     return "\n".join(lines)
 
 

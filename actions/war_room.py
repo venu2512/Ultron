@@ -110,20 +110,22 @@ def deploy_war_room() -> str:
         "─" * 45,
     ]
 
+    from memory.config_manager import get_user_name
+    user_label = get_user_name()
     if len(monitors) >= 2:
         m1, m2 = monitors[0], monitors[1]
         lines.append(f"• Monitor 1 ({m1['width']}x{m1['height']}): Assigned to Primary Core Execution.")
         lines.append(f"• Monitor 2 ({m2['width']}x{m2['height']}): Anchored to Real-Time Telemetry & Surveillance.")
         lines.append("• Audio Dynamics: War Room acoustic harmonics engaged.")
         lines.append("─" * 45)
-        lines.append("Command Center operational, Boss. Dual-matrix visual presence active.")
+        lines.append(f"Command Center operational, {user_label}. Dual-matrix visual presence active.")
     else:
         m1 = monitors[0]
         lines.append(f"• Single Display Matrix ({m1['width']}x{m1['height']}): Tactical Grid Split 50/50.")
         lines.append("• Left Quad: Primary Workspace | Right Quad: Dynamic Telemetry.")
         lines.append("• Audio Dynamics: War Room acoustic harmonics engaged.")
         lines.append("─" * 45)
-        lines.append("War Room Grid active on primary display, Boss.")
+        lines.append(f"War Room Grid active on primary display, {user_label}.")
 
     return "\n".join(lines)
 

@@ -162,8 +162,9 @@ def execute_lockdown_protocol() -> str:
     except Exception:
         pass
 
+    from memory.config_manager import get_user_name
     lines.append("=" * 55)
-    lines.append("Lockdown active. The perimeter is fortified, Boss.")
+    lines.append(f"Lockdown active. The perimeter is fortified, {get_user_name()}.")
     return "\n".join(lines)
 
 

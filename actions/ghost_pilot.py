@@ -225,7 +225,8 @@ def ghost_demonstration() -> str:
     human_glide_to(cx, cy, duration=0.8)
     time.sleep(0.2)
 
-    return "Ghost Pilot choreography completed. Visual presence confirmed, Boss."
+    from memory.config_manager import get_user_name
+    return f"Ghost Pilot choreography completed. Visual presence confirmed, {get_user_name()}."
 
 
 def ghost_pilot_handler(parameters: dict, player=None, **kwargs) -> str:
@@ -247,7 +248,8 @@ def ghost_pilot_handler(parameters: dict, player=None, **kwargs) -> str:
             return ghost_search(target_query, browser=browser)
 
         elif action in ("write", "note", "type_note", "notepad"):
-            target_msg = query or "Greetings, Boss. Ultron Ghost Pilot has assumed control of the interface."
+            from memory.config_manager import get_user_name
+            target_msg = query or f"Greetings, {get_user_name()}. Ultron Ghost Pilot has assumed control of the interface."
             return ghost_write_note(app_name, target_msg)
 
         elif action in ("type", "human_type"):

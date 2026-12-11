@@ -633,8 +633,11 @@ class DashboardServer:
                 voice = resolve_voice_for_text(clean_capped, default_voice)
                 rate = get_voice_rate() or "+15%"
                 pitch = get_voice_pitch(voice) or "-18Hz"
-                if "hi-in" in voice.lower():
+                v_lower = voice.lower()
+                if "hi-in-madhur" in v_lower or "ta-in-valluvar" in v_lower:
                     pitch = "-15Hz"
+                elif "hi-in-swara" in v_lower or "ta-in-pallavi" in v_lower:
+                    pitch = "+0Hz"
 
                 comm = edge_tts.Communicate(clean_capped, voice, rate=rate, pitch=pitch)
                 buf = bytearray()
@@ -1010,10 +1013,11 @@ class DashboardServer:
             try:
                 from core import gemini
                 from google.genai import types as gtypes
+                from memory.config_manager import get_user_name
                 part = gtypes.Part.from_bytes(data=compressed_bytes, mime_type="image/jpeg")
                 analysis = gemini.text(
                     [
-                        f"You are Ultron. The Boss has captured a physical object or scene with his phone camera. "
+                        f"You are Ultron. {get_user_name()} has captured a physical object or scene with their phone camera. "
                         f"Directive: {prompt}\n"
                         f"Provide a razor-sharp, insightful, and cinematic tactical observation. Speak in James Spader Ultron persona.",
                         part,

@@ -129,8 +129,9 @@ def _execute_lockdown(player=None) -> str:
 
     _lock_screen()
 
+    from memory.config_manager import get_user_name
     return (
-        "Protocol Lockdown engaged, Boss. "
+        f"Protocol Lockdown engaged, {get_user_name()}. "
         "Workstation displays cleared, master audio suppressed, "
         f"workstation locked, and Sentry surveillance {sentry_status}."
     )
@@ -144,8 +145,9 @@ def _execute_code(player=None) -> str:
         _launch_app_by_name(app)
         launched.append(app)
 
+    from memory.config_manager import get_user_name
     return (
-        "Protocol Code engaged, Boss. "
+        f"Protocol Code engaged, {get_user_name()}. "
         f"Development tools deployed ({', '.join(launched)}). "
         "Workstation primed for execution."
     )
@@ -159,8 +161,9 @@ def _execute_cinema(player=None) -> str:
         for _ in range(3):
             pyautogui.press("volumeup")
 
+    from memory.config_manager import get_user_name
     return (
-        "Protocol Cinema active, Boss. "
+        f"Protocol Cinema active, {get_user_name()}. "
         "Audio dynamics leveled. The stage is set."
     )
 
@@ -171,8 +174,9 @@ def _execute_gaming(player=None) -> str:
     _set_power_plan_high_performance()
     _launch_app_by_name("discord")
 
+    from memory.config_manager import get_user_name
     return (
-        "Protocol Gaming initiated, Boss. "
+        f"Protocol Gaming initiated, {get_user_name()}. "
         "High Performance power governor unlocked, communication link (Discord) online."
     )
 
@@ -188,9 +192,10 @@ def _execute_night(player=None) -> str:
         pass
     _lock_screen()
 
+    from memory.config_manager import get_user_name
     return (
         "Protocol Night executed. "
-        "Audio muted, digital caches purged, workstation locked. Goodnight, Boss."
+        f"Audio muted, digital caches purged, workstation locked. Goodnight, {get_user_name()}."
     )
 
 
@@ -273,12 +278,13 @@ def create_custom_protocol(name: str, description: str = "", apps: list[str] | N
     if not clean:
         return "Invalid protocol name."
 
+    from memory.config_manager import get_user_name
     customs = _load_custom_protocols()
     customs[clean] = {
         "description": description or f"Custom user protocol for {clean}",
         "apps": apps or [],
         "command": command or "",
-        "response": response_msg or f"Protocol {clean.capitalize()} initialized, Boss.",
+        "response": response_msg or f"Protocol {clean.capitalize()} initialized, {get_user_name()}.",
     }
     if _save_custom_protocols(customs):
         return f"Protocol '{clean}' registered in persistent registry. You can now invoke it with 'Ultron, activate protocol {clean}'."

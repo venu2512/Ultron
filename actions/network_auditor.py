@@ -677,7 +677,8 @@ def audit_security_posture() -> str:
         for w in warnings:
             lines.append(f"  • {w}")
     else:
-        lines.append("\nWorkstation perimeter and socket exposure are in prime operational health, Boss.")
+        from memory.config_manager import get_user_name
+        lines.append(f"\nWorkstation perimeter and socket exposure are in prime operational health, {get_user_name()}.")
 
     lines.append("═" * 60)
     return "\n".join(lines)

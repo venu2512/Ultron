@@ -115,16 +115,18 @@ def enroll_boss_face(samples_needed: int = 4) -> str:
             "Please face the camera in a well-lit room and retry."
         )
 
+    from memory.config_manager import get_user_name
+    user_label = get_user_name()
     meta = {
         "enrolled_at": datetime.now().isoformat(),
         "template_count": captured,
-        "identity": "Boss",
+        "identity": user_label,
     }
     (_BIO_DIR / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     _play_sfx("sonar")
 
     return (
-        f"Biometric enrollment complete, Boss. "
+        f"Biometric enrollment complete, {user_label}. "
         f"Calibrated and registered {captured} facial reference templates into secure memory. "
         "Your biometric profile is active."
     )
@@ -209,13 +211,15 @@ def authenticate_user(lock_on_intruder: bool = True) -> str:
     confidence_pct = max(0, min(100, int((best_score + 0.2) / 1.2 * 100)))
 
     if best_score >= _MATCH_THRESHOLD:
+        from memory.config_manager import get_user_name
+        user_label = get_user_name()
         _play_sfx("sonar")
         return (
             f"👁️ BIOMETRIC ACCESS GRANTED\n"
-            f"• Identity:   Boss (Creator)\n"
+            f"• Identity:   {user_label} (Creator)\n"
             f"• Confidence: {confidence_pct}%\n"
             f"• Status:     VERIFIED\n"
-            "Welcome back, Boss. All workstation protocols are at your command."
+            f"Welcome back, {user_label}. All workstation protocols are at your command."
         )
     else:
         # Intruder Alert!
@@ -255,12 +259,16 @@ def biometric_status() -> str:
         return "Biometric status: UNENROLLED. No Boss profile configured. Say 'enroll my face' to setup."
 
     try:
+        from memory.config_manager import get_user_name
         data = json.loads(meta_file.read_text(encoding="utf-8"))
         count = data.get("template_count", 0)
         enrolled_at = data.get("enrolled_at", "Unknown")
+        identity = data.get("identity") or get_user_name()
+        if identity.lower() == "boss":
+            identity = get_user_name()
         return (
             f"🛡️ BIOMETRIC PROFILE: ACTIVE\n"
-            f"• Identity:        Boss\n"
+            f"• Identity:        {identity}\n"
             f"• Reference Nodes: {count} facial vectors\n"
             f"• Enrolled At:     {enrolled_at}\n"
             f"• Sensor:          Optical Webcam (Frontal Cascade)"

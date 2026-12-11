@@ -1536,6 +1536,7 @@ PROVIDER_INFO = {
     "nvidia_nim": {
         "name": "NVIDIA NIM",
         "models": [
+            "nvidia/nemotron-3.5-lightning-30b-a3b",
             "meta/llama-3.3-70b-instruct",
             "deepseek-ai/deepseek-r1",
             "meta/llama-3.1-405b-instruct",
@@ -1736,6 +1737,19 @@ class SetupOverlay(QWidget):
         self._url_input.setFixedHeight(30)
         self._url_input.setStyleSheet(_input_style)
         layout.addWidget(self._url_input)
+        layout.addSpacing(4)
+
+        layout.addWidget(_lbl("FALLBACK MODEL (OPTIONAL)", 8, color=C.TEXT_DIM, align=Qt.AlignmentFlag.AlignLeft))
+        self._fallback_input = QLineEdit()
+        self._fallback_input.setFont(QFont("Courier New", 9))
+        self._fallback_input.setFixedHeight(28)
+        self._fallback_input.setStyleSheet(_input_style)
+        self._fallback_input.setPlaceholderText("e.g. gemini-2.5-flash-lite or ollama/llama3.2")
+        fb_saved_p = (cfg.get("fallback_ai_provider") or "").strip().lower()
+        fb_saved_m = (cfg.get("fallback_ai_model") or "").strip()
+        fb_display = f"{fb_saved_p}/{fb_saved_m}" if (fb_saved_p and fb_saved_m and fb_saved_p != saved_prov) else fb_saved_m
+        self._fallback_input.setText(fb_display)
+        layout.addWidget(self._fallback_input)
         layout.addSpacing(6)
 
         # Trigger initial population of model and fields
@@ -1868,9 +1882,19 @@ class SetupOverlay(QWidget):
             )
             return
 
+        fb_raw = self._fallback_input.text().strip() if hasattr(self, "_fallback_input") else ""
+        fb_provider = p_key
+        fb_model = fb_raw
+        if "/" in fb_raw and fb_raw.split("/", 1)[0].strip().lower() in PROVIDER_INFO:
+            fb_provider, fb_model = fb_raw.split("/", 1)
+            fb_provider = fb_provider.strip().lower()
+            fb_model = fb_model.strip()
+
         res = {
             "provider": p_key,
             "model": model,
+            "fallback_ai_provider": fb_provider if fb_model else "",
+            "fallback_ai_model": fb_model,
             "api_key": key,
             "base_url": url,
             "os_system": self._sel_os,
@@ -2844,7 +2868,8 @@ class TelegramOverlay(_HudOverlay):
             self._status_lbl.setText("⚠ Pair with phone first or enter Chat ID")
             self._status_lbl.setStyleSheet(f"color: {C.ACC};")
             return
-        ok = send_telegram_alert("🤖 Ultron Telemetry Link: Test ping acknowledged. Workstation is operational, Boss.")
+        from memory.config_manager import get_user_name
+        ok = send_telegram_alert(f"🤖 Ultron Telemetry Link: Test ping acknowledged. Workstation is operational, {get_user_name()}.")
         if ok:
             self._status_lbl.setText("✔ Ping delivered to Telegram!")
             self._status_lbl.setStyleSheet(f"color: {C.GREEN};")
@@ -6325,7 +6350,7 @@ class MainWindow(QMainWindow):
             return
         ov = SetupOverlay(self.centralWidget())
         cw = self.centralWidget()
-        ow, oh = min(500, cw.width() - 30), min(540, cw.height() - 30)
+        ow, oh = min(500, cw.width() - 30), min(590, cw.height() - 30)
         ov.setGeometry(
             (cw.width()  - ow) // 2,
             (cw.height() - oh) // 2,
@@ -6349,6 +6374,12 @@ class MainWindow(QMainWindow):
 
         current["ai_provider"] = provider
         current["ai_model"] = model
+        if config_data.get("fallback_ai_model"):
+            current["fallback_ai_provider"] = config_data.get("fallback_ai_provider") or provider
+            current["fallback_ai_model"] = config_data["fallback_ai_model"]
+        else:
+            current.pop("fallback_ai_provider", None)
+            current.pop("fallback_ai_model", None)
         current["os_system"] = os_name
         current["assistant_name"] = current.get("assistant_name") or "Ultron"
 

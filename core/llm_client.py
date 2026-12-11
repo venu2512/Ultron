@@ -623,47 +623,17 @@ def _format_tools_for_openai(raw_tools: list) -> list:
     return formatted
 
 
-def call_unified(
-    prompt_or_messages,
-    system: str | None = None,
-    tools: list | None = None,
-    provider: str | None = None,
-    model: str | None = None,
-    timeout: int = 60,
+def _call_provider_once(
+    messages: list,
+    tools: list | None,
+    p: str,
+    m: str | None,
+    key: str,
+    base_url: str,
+    timeout: int,
 ) -> dict:
-    """
-    Unified multi-provider client for Ultron.
-    Supports:
-      - 'gemini': Google GenAI API
-      - 'ollama': Local or remote Ollama server
-      - 'gpt': OpenAI API
-      - 'nvidia_nim': NVIDIA NIM API
-      - 'opencode_zen': OpenCode Zen API
-      - 'claude': Anthropic API
-      - 'deepseek': DeepSeek API
-      - 'groq': Groq Cloud API
-      - 'openrouter': OpenRouter / Custom OpenAI-compatible API
-
-    Returns:
-      {"content": str, "tool_calls": list}
-    """
+    """Execute a single unified LLM request against one (provider, model) pair."""
     from memory import config_manager
-
-    p = (provider or config_manager.get_ai_provider() or "gemini").lower()
-    m = model or config_manager.get_ai_model()
-    key = config_manager.get_provider_key(p)
-    base_url = config_manager.get_provider_url(p)
-
-    # Standardize messages
-    if isinstance(prompt_or_messages, str):
-        messages = []
-        if system:
-            messages.append({"role": "system", "content": system})
-        messages.append({"role": "user", "content": prompt_or_messages})
-    else:
-        messages = list(prompt_or_messages)
-        if system and not any(msg.get("role") == "system" for msg in messages):
-            messages.insert(0, {"role": "system", "content": system})
 
     # 1. Gemini
     if p == "gemini":
@@ -685,53 +655,41 @@ def call_unified(
         if sys_msg:
             payload["systemInstruction"] = {"parts": [{"text": sys_msg}]}
 
-        models_to_try = [m] if m else ["gemini-2.5-flash", "gemini-1.5-flash", "gemini-2.0-flash"]
-        last_err = None
-        for mod in models_to_try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{mod}:generateContent?key={gemini_key}"
-            try:
-                resp = requests.post(url, json=payload, timeout=min(timeout, 20))
-                if resp.status_code == 200:
-                    cand = resp.json().get("candidates", [{}])[0]
-                    parts = cand.get("content", {}).get("parts", [{}])
-                    text_out = "".join(p.get("text", "") for p in parts)
-                    return {"content": text_out.strip(), "tool_calls": []}
-                else:
-                    last_err = resp.text
-            except Exception as e:
-                last_err = str(e)
-                continue
-        if last_err:
-            print(f"[LLM] Gemini call failed: {last_err}")
-            raise RuntimeError(f"Gemini API error: {last_err}")
+        mod = (m or "gemini-2.5-flash").strip().removeprefix("models/")
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{mod}:generateContent?key={gemini_key}"
+        resp = requests.post(url, json=payload, timeout=min(timeout, 20))
+        if resp.status_code != 200:
+            raise RuntimeError(f"Gemini API error ({mod}): {resp.text}")
+        cand = resp.json().get("candidates", [{}])[0]
+        parts = cand.get("content", {}).get("parts", [{}])
+        text_out = "".join(part.get("text", "") for part in parts)
+        return {"content": text_out.strip(), "tool_calls": []}
 
     # 2. Claude (Anthropic)
     if p == "claude":
-        try:
-            headers = {
-                "x-api-key": key,
-                "anthropic-version": "2023-06-01",
-                "content-type": "application/json",
-            }
-            url = (base_url or "https://api.anthropic.com/v1").rstrip("/") + "/messages"
-            sys_msg = next((msg["content"] for msg in messages if msg.get("role") == "system"), "")
-            user_msgs = [msg for msg in messages if msg.get("role") != "system"]
-            payload = {
-                "model": m or "claude-3-7-sonnet-20250219",
-                "max_tokens": 2048,
-                "messages": user_msgs,
-            }
-            if sys_msg:
-                payload["system"] = sys_msg
-            resp = requests.post(url, headers=headers, json=payload, timeout=timeout)
-            resp.raise_for_status()
-            data = resp.json()
-            blocks = data.get("content", [])
-            text = "".join(b.get("text", "") for b in blocks if b.get("type") == "text")
-            return {"content": text.strip(), "tool_calls": []}
-        except Exception as e:
-            print(f"[LLM] Claude call failed: {e}")
-            raise
+        if not key:
+            raise ValueError("No Claude API key configured.")
+        headers = {
+            "x-api-key": key,
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+        }
+        url = (base_url or "https://api.anthropic.com/v1").rstrip("/") + "/messages"
+        sys_msg = next((msg["content"] for msg in messages if msg.get("role") == "system"), "")
+        user_msgs = [msg for msg in messages if msg.get("role") != "system"]
+        payload = {
+            "model": m or "claude-3-7-sonnet-20250219",
+            "max_tokens": 2048,
+            "messages": user_msgs,
+        }
+        if sys_msg:
+            payload["system"] = sys_msg
+        resp = requests.post(url, headers=headers, json=payload, timeout=timeout)
+        resp.raise_for_status()
+        data = resp.json()
+        blocks = data.get("content", [])
+        text = "".join(b.get("text", "") for b in blocks if b.get("type") == "text")
+        return {"content": text.strip(), "tool_calls": []}
 
     # 3. Ollama (Native)
     if p == "ollama":
@@ -745,35 +703,31 @@ def call_unified(
         }
         if tools:
             payload["tools"] = _format_tools_for_openai(tools)
-        try:
-            resp = requests.post(endpoint, json=payload, timeout=timeout)
-            resp.raise_for_status()
-            data = resp.json()
-            msg = data.get("message", {})
-            raw_tc = msg.get("tool_calls") or []
-            tc_list = []
-            for tc in raw_tc:
-                fn = tc.get("function", {})
-                args = fn.get("arguments", {})
-                if isinstance(args, str):
-                    try:
-                        args = json.loads(args)
-                    except Exception:
-                        pass
-                tc_list.append({
-                    "id": tc.get("id", ""),
-                    "function": {
-                        "name": fn.get("name", ""),
-                        "arguments": args,
-                    }
-                })
-            return {
-                "content": (msg.get("content") or "").strip(),
-                "tool_calls": tc_list,
-            }
-        except Exception as e:
-            print(f"[LLM] Ollama call failed: {e}")
-            raise
+        resp = requests.post(endpoint, json=payload, timeout=timeout)
+        resp.raise_for_status()
+        data = resp.json()
+        msg = data.get("message", {})
+        raw_tc = msg.get("tool_calls") or []
+        tc_list = []
+        for tc in raw_tc:
+            fn = tc.get("function", {})
+            args = fn.get("arguments", {})
+            if isinstance(args, str):
+                try:
+                    args = json.loads(args)
+                except Exception:
+                    pass
+            tc_list.append({
+                "id": tc.get("id", ""),
+                "function": {
+                    "name": fn.get("name", ""),
+                    "arguments": args,
+                }
+            })
+        return {
+            "content": (msg.get("content") or "").strip(),
+            "tool_calls": tc_list,
+        }
 
     # 4. OpenAI & Compatible Providers (GPT, Nvidia NIM, OpenCode Zen, DeepSeek, Groq, OpenRouter)
     default_urls = {
@@ -790,7 +744,6 @@ def call_unified(
     elif target_base.endswith("/v1"):
         endpoint = f"{target_base}/chat/completions"
     else:
-        # Check if deepseek or others without /v1
         endpoint = f"{target_base}/v1/chat/completions" if p not in ("deepseek",) else f"{target_base}/chat/completions"
 
     headers = {"Content-Type": "application/json"}
@@ -799,6 +752,9 @@ def call_unified(
     if p == "openrouter":
         headers["HTTP-Referer"] = "https://ultron.ai"
         headers["X-Title"] = "Ultron AI"
+
+    if p == "nvidia_nim" and m and "/" not in m and m.startswith("nemotron-"):
+        m = f"nvidia/{m}"
 
     payload = {
         "model": m,
@@ -809,36 +765,108 @@ def call_unified(
         payload["tools"] = _format_tools_for_openai(tools)
         payload["tool_choice"] = "auto"
 
-    try:
-        resp = requests.post(endpoint, headers=headers, json=payload, timeout=timeout)
-        resp.raise_for_status()
-        res_json = resp.json()
-        choice = res_json.get("choices", [{}])[0]
-        msg = choice.get("message", {})
-        raw_tc = msg.get("tool_calls") or []
-        tc_list = []
-        for t in raw_tc:
-            fn = t.get("function", {})
-            args = fn.get("arguments", {})
-            if isinstance(args, str):
-                try:
-                    args = json.loads(args)
-                except Exception:
-                    pass
-            tc_list.append({
-                "id": t.get("id", ""),
-                "function": {
-                    "name": fn.get("name", ""),
-                    "arguments": args,
-                }
-            })
-        return {
-            "content": (msg.get("content") or "").strip(),
-            "tool_calls": tc_list,
-        }
-    except Exception as e:
-        print(f"[LLM] {p} call failed at {endpoint}: {e}")
-        raise
+    resp = requests.post(endpoint, headers=headers, json=payload, timeout=timeout)
+    resp.raise_for_status()
+    res_json = resp.json()
+    choice = res_json.get("choices", [{}])[0]
+    msg = choice.get("message", {})
+    raw_tc = msg.get("tool_calls") or []
+    tc_list = []
+    for t in raw_tc:
+        fn = t.get("function", {})
+        args = fn.get("arguments", {})
+        if isinstance(args, str):
+            try:
+                args = json.loads(args)
+            except Exception:
+                pass
+        tc_list.append({
+            "id": t.get("id", ""),
+            "function": {
+                "name": fn.get("name", ""),
+                "arguments": args,
+            }
+        })
+    return {
+        "content": (msg.get("content") or "").strip(),
+        "tool_calls": tc_list,
+    }
+
+
+def call_unified(
+    prompt_or_messages,
+    system: str | None = None,
+    tools: list | None = None,
+    provider: str | None = None,
+    model: str | None = None,
+    timeout: int = 60,
+    allow_fallback: bool = True,
+) -> dict:
+    """
+    Unified multi-provider client for Ultron with automatic fallback model/provider routing.
+    Supports:
+      - 'gemini': Google GenAI API
+      - 'ollama': Local or remote Ollama server
+      - 'gpt': OpenAI API
+      - 'nvidia_nim': NVIDIA NIM API
+      - 'opencode_zen': OpenCode Zen API
+      - 'claude': Anthropic API
+      - 'deepseek': DeepSeek API
+      - 'groq': Groq Cloud API
+      - 'openrouter': OpenRouter / Custom OpenAI-compatible API
+
+    Returns:
+      {"content": str, "tool_calls": list}
+    """
+    from memory import config_manager
+
+    p = (provider or config_manager.get_ai_provider() or "gemini").lower()
+    m = model or config_manager.get_ai_model()
+
+    # Standardize messages
+    if isinstance(prompt_or_messages, str):
+        messages = []
+        if system:
+            messages.append({"role": "system", "content": system})
+        messages.append({"role": "user", "content": prompt_or_messages})
+    else:
+        messages = list(prompt_or_messages)
+        if system and not any(msg.get("role") == "system" for msg in messages):
+            messages.insert(0, {"role": "system", "content": system})
+
+    attempts: list[tuple[str, str]] = [(p, m)]
+    if allow_fallback:
+        attempts.extend(config_manager.get_fallback_candidates(p, m))
+
+    last_err: Exception | None = None
+    for idx, (cand_p, cand_m) in enumerate(attempts):
+        is_fallback = idx > 0
+        cand_key = config_manager.get_provider_key(cand_p, strict=is_fallback and cand_p != p)
+        cand_url = config_manager.get_provider_url(cand_p)
+        if cand_p != "ollama" and not cand_key:
+            continue
+        if is_fallback:
+            print(f"[LLM] Primary failed — falling back to {cand_p.upper()} ({cand_m})...")
+        try:
+            res = _call_provider_once(
+                messages=messages,
+                tools=tools,
+                p=cand_p,
+                m=cand_m,
+                key=cand_key,
+                base_url=cand_url,
+                timeout=timeout,
+            )
+            if res.get("content") or res.get("tool_calls"):
+                return res
+            last_err = RuntimeError(f"Empty response from {cand_p}/{cand_m}")
+        except Exception as e:
+            last_err = e
+            print(f"[LLM] {cand_p}/{cand_m} failed: {e}")
+
+    if last_err is not None:
+        raise last_err
+    raise RuntimeError("No configured AI provider or fallback model succeeded.")
 
 
 def call_unified_text(

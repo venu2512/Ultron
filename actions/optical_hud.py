@@ -135,8 +135,9 @@ def triage_screen_error() -> str:
             lines.append(f"    Ultron Prescription: Inspect variable initialization and review traceback origin.")
             lines.append("")
     else:
+        from memory.config_manager import get_user_name
         lines.append("Optical scan complete. No critical terminal stack traces or compiler faults detected on active display.")
-        lines.append("Display surface is operating normally, Boss.")
+        lines.append(f"Display surface is operating normally, {get_user_name()}.")
 
     lines.append("─" * 55)
     return "\n".join(lines)

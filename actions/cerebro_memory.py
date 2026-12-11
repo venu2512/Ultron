@@ -216,7 +216,7 @@ TOOL = {
             },
             "entity": {
                 "type": "STRING",
-                "description": "Entity identifier (e.g. 'flight:del_bom', 'user:abuzar', 'project:ultron')"
+                "description": "Entity identifier (e.g. 'flight:del_bom', 'user:venu', 'project:ultron')"
             },
             "node_type": {
                 "type": "STRING",

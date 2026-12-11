@@ -183,7 +183,7 @@ def _save_presets(data: dict[str, dict[str, Any]]) -> bool:
 
 
 def _match_preset(query: str, presets: dict[str, dict[str, Any]]) -> Optional[dict[str, Any]]:
-    """Match natural user request (in English, Hindi, or Hinglish) to a workspace preset."""
+    """Match natural user request (in English, Hindi/Hinglish, or Tamil/Tanglish) to a workspace preset."""
     raw = (query or "").lower().strip()
     if not raw:
         return presets.get("coding")
@@ -201,16 +201,16 @@ def _match_preset(query: str, presets: dict[str, dict[str, Any]]) -> Optional[di
             if alias.lower() in raw or raw in alias.lower():
                 return preset
 
-    # 3. Keyword / semantic intent matching (English, Hindi, Hinglish)
+    # 3. Keyword / semantic intent matching (English, Hindi/Hinglish, Tamil/Tanglish)
     if any(k in raw for k in ("cod", "program", "develop", "dev", "script", "koding", "vscode", "python", "javascript")):
         return presets.get("coding")
-    if any(k in raw for k in ("game", "gaming", "khel", "steam", "play")):
+    if any(k in raw for k in ("game", "gaming", "khel", "steam", "play", "vilayad")):
         return presets.get("gaming")
-    if any(k in raw for k in ("padh", "study", "research", "kitab", "exam", "learn", "academic")):
+    if any(k in raw for k in ("padh", "study", "research", "kitab", "exam", "learn", "academic", "padik", "padippu")):
         return presets.get("research")
     if any(k in raw for k in ("cyber", "audit", "hack", "recon", "security", "port", "packet")):
         return presets.get("cyber_audit")
-    if any(k in raw for k in ("chill", "movie", "cinema", "relax", "film", "aaram", "song", "video")):
+    if any(k in raw for k in ("chill", "movie", "cinema", "relax", "film", "aaram", "song", "video", "paatu", "padam")):
         return presets.get("chill")
     if any(k in raw for k in ("edit", "creator", "youtube", "render", "video edit")):
         return presets.get("creator")
@@ -494,8 +494,9 @@ def orchestrate_workspace(
         except Exception:
             pass
 
+    from memory.config_manager import get_user_name
     lines.append("=" * 60)
-    lines.append("The strings are severed, Boss. Your workspace matrix is fully materialized and awaits your command.")
+    lines.append(f"The strings are severed, {get_user_name()}. Your workspace matrix is fully materialized and awaits your command.")
     return "\n".join(lines)
 
 

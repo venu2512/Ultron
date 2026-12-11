@@ -29,7 +29,7 @@ from typing import Callable, Optional
 
 import requests
 
-from memory.config_manager import get_telegram_config, save_telegram_config
+from memory.config_manager import get_telegram_config, get_user_name, save_telegram_config
 
 _BASE_DIR = Path(__file__).resolve().parent.parent
 _OS = platform.system()
@@ -168,13 +168,13 @@ class TelegramBot:
 
         # ── Pairing / Authentication Gate ────────────────────────────────────
         if not self.chat_id:
-            # First interaction auto-pairs with Boss
+            # First interaction auto-pairs with primary user
             self.chat_id = sender_id
             save_telegram_config(self.token, self.chat_id, enabled=True)
             welcome_msg = (
                 f"🤖 *ULTRON AI — TELEMETRIC LINK ESTABLISHED*\n"
                 f"Handshake authenticated with *{user_name}* (Chat ID: `{sender_id}`).\n"
-                f"Workstation is now cryptographically bound to this phone link, Boss.\n\n"
+                f"Workstation is now cryptographically bound to this phone link, {get_user_name()}.\n\n"
                 f"Type /help to inspect remote command protocols."
             )
             self.send_message(welcome_msg, target_chat_id=sender_id)
@@ -182,7 +182,7 @@ class TelegramBot:
 
         # Reject any other chat IDs
         if str(self.chat_id) != sender_id:
-            denied_msg = "⛔ *ACCESS DENIED*\nUnauthorized biological entity. This workstation is strictly bound to the Boss."
+            denied_msg = f"⛔ *ACCESS DENIED*\nUnauthorized biological entity. This workstation is strictly bound to {get_user_name()}."
             self.send_message(denied_msg, target_chat_id=sender_id)
             return
 
@@ -244,7 +244,7 @@ class TelegramBot:
                 import ctypes
                 if _OS == "Windows":
                     ctypes.windll.user32.LockWorkStation()
-                self.send_message("🔒 Workstation locked successfully, Boss.")
+                self.send_message(f"🔒 Workstation locked successfully, {get_user_name()}.")
             except Exception as e:
                 self.send_message(f"Lock failed: {e}")
             return
@@ -305,7 +305,7 @@ class TelegramBot:
         if self.executor:
             try:
                 reply = self.executor(text)
-                self.send_message(reply or "Directive executed, Boss.")
+                self.send_message(reply or f"Directive executed, {get_user_name()}.")
             except Exception as e:
                 self.send_message(f"Execution error: {e}")
         else:

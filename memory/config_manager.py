@@ -48,40 +48,133 @@ def get_gemini_key() -> str | None:
 
 def get_ai_provider() -> str:
     """Return configured AI provider ('gemini', 'ollama', 'gpt', 'nvidia_nim', 'opencode_zen', 'claude', 'deepseek', etc.)"""
-    return load_api_keys().get("ai_provider", "").strip().lower()
+    cfg = load_api_keys()
+    return str(cfg.get("ai_provider") or cfg.get("provider") or "").strip().lower()
+
+_PROVIDER_DEFAULTS = {
+    "gemini": "gemini-2.5-flash",
+    "ollama": "llama3.2",
+    "gpt": "gpt-4o",
+    "nvidia_nim": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "opencode_zen": "opencode/zen-coder-34b",
+    "claude": "claude-3-7-sonnet-20250219",
+    "deepseek": "deepseek-chat",
+    "groq": "llama-3.3-70b-versatile",
+    "openrouter": "meta-llama/llama-3.3-70b-instruct",
+}
+
+_PROVIDER_FALLBACK_MODELS = {
+    "gemini": ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"],
+    "ollama": ["llama3.2", "qwen2.5", "gemma4:31b-cloud"],
+    "gpt": ["gpt-4o-mini", "gpt-4o"],
+    "nvidia_nim": [
+        "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "meta/llama-3.3-70b-instruct",
+        "meta/llama-3.1-8b-instruct",
+    ],
+    "opencode_zen": ["opencode/zen-coder-34b"],
+    "claude": ["claude-3-5-haiku-latest", "claude-3-7-sonnet-20250219"],
+    "deepseek": ["deepseek-chat"],
+    "groq": ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"],
+    "openrouter": ["google/gemini-2.5-flash", "meta-llama/llama-3.3-70b-instruct"],
+}
 
 def get_ai_model() -> str:
     """Return configured AI model name for the current provider."""
     cfg = load_api_keys()
     provider = get_ai_provider()
-    if "ai_model" in cfg and cfg["ai_model"]:
-        return str(cfg["ai_model"]).strip()
-    # Provider-specific fallbacks
-    defaults = {
-        "gemini": "gemini-2.5-flash",
-        "ollama": "llama3.2",
-        "gpt": "gpt-4o",
-        "nvidia_nim": "meta/llama-3.3-70b-instruct",
-        "opencode_zen": "opencode/zen-coder-34b",
-        "claude": "claude-3-7-sonnet-20250219",
-        "deepseek": "deepseek-chat",
-        "groq": "llama-3.3-70b-versatile",
-        "openrouter": "meta-llama/llama-3.3-70b-instruct",
-    }
-    return defaults.get(provider, "gemini-2.5-flash")
+    configured_model = cfg.get("ai_model") or cfg.get("model")
+    if configured_model:
+        return str(configured_model).strip()
+    return _PROVIDER_DEFAULTS.get(provider, "gemini-2.5-flash")
 
-def get_provider_key(provider: str = "") -> str:
+def get_fallback_provider() -> str:
+    """Return configured fallback AI provider, or '' if not explicitly set."""
+    cfg = load_api_keys()
+    return str(cfg.get("fallback_ai_provider") or cfg.get("fallback_provider") or "").strip().lower()
+
+def get_fallback_model() -> str:
+    """Return configured fallback AI model, or '' if not explicitly set."""
+    cfg = load_api_keys()
+    return str(cfg.get("fallback_ai_model") or cfg.get("fallback_model") or "").strip()
+
+def get_provider_key(provider: str = "", strict: bool = False) -> str:
     """Retrieve the API key for the specified provider (or the active provider if empty)."""
     cfg = load_api_keys()
     p = (provider or get_ai_provider() or "gemini").lower()
-    return (
+    specific = (
         cfg.get(f"{p}_api_key") or
         cfg.get(f"{p}_key") or
-        cfg.get("api_key") or
         (cfg.get("gemini_api_key") if p == "gemini" else "") or
         (cfg.get("openai_api_key") if p == "gpt" else "") or
+        (cfg.get("anthropic_api_key") if p == "claude" else "") or
+        (cfg.get("nvidia_api_key") if p == "nvidia_nim" else "") or
+        (cfg.get("opencode_api_key") if p == "opencode_zen" else "") or
         ""
     ).strip()
+    if specific or strict:
+        return specific
+    return str(cfg.get("api_key") or "").strip()
+
+def get_fallback_candidates(primary_provider: str = "", primary_model: str = "") -> list[tuple[str, str]]:
+    """Build an ordered, deduplicated list of (provider, model) fallback candidates."""
+    p0 = (primary_provider or get_ai_provider() or "gemini").strip().lower()
+    m0 = (primary_model or get_ai_model()).strip()
+    seen: set[tuple[str, str]] = {(p0, m0)}
+    candidates: list[tuple[str, str]] = []
+
+    def _add(prov: str, mod: str) -> None:
+        pr = (prov or "").strip().lower()
+        mo = (mod or "").strip()
+        if pr and mo and (pr, mo) not in seen:
+            seen.add((pr, mo))
+            candidates.append((pr, mo))
+
+    # 1. User-configured explicit fallback model/provider
+    fb_prov = get_fallback_provider()
+    fb_mod = get_fallback_model()
+    if fb_mod:
+        _add(fb_prov or p0, fb_mod)
+    elif fb_prov and fb_prov != p0:
+        _add(fb_prov, _PROVIDER_DEFAULTS.get(fb_prov, ""))
+
+    # 2. Same-provider fallback models
+    for mod in _PROVIDER_FALLBACK_MODELS.get(p0, []):
+        _add(p0, mod)
+
+    # 3. Other providers that have an explicit API key configured
+    for prov, default_mod in _PROVIDER_DEFAULTS.items():
+        if prov == p0 or prov == "ollama":
+            continue
+        if get_provider_key(prov, strict=True):
+            _add(prov, default_mod)
+
+    # 4. Local Ollama fallback as last resort when primary is cloud
+    if p0 != "ollama":
+        cfg = load_api_keys()
+        ollama_mod = str(cfg.get("llm_model") or _PROVIDER_DEFAULTS["ollama"]).strip()
+        _add("ollama", ollama_mod)
+
+    return candidates
+
+def save_fallback_model(provider: str, model: str) -> None:
+    """Persist fallback AI provider and model to config."""
+    ensure_config_dir()
+    data: dict = {}
+    if CONFIG_FILE.exists():
+        try:
+            data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            data = {}
+    if provider.strip():
+        data["fallback_ai_provider"] = provider.strip().lower()
+    else:
+        data.pop("fallback_ai_provider", None)
+    if model.strip():
+        data["fallback_ai_model"] = model.strip()
+    else:
+        data.pop("fallback_ai_model", None)
+    CONFIG_FILE.write_text(json.dumps(data, indent=4), encoding="utf-8")
 
 def get_provider_url(provider: str = "") -> str:
     """Retrieve the base / server URL for the specified provider."""
@@ -147,9 +240,12 @@ def get_assistant_name() -> str:
     return load_api_keys().get("assistant_name", "Ultron") or "Ultron"
 
 
-def get_user_name() -> str:
-    """Return the configured user name for addressing."""
-    return load_api_keys().get("user_name", "")
+def get_user_name(default: str = "Venu") -> str:
+    """Return the configured user name for addressing, falling back to default."""
+    name = (load_api_keys().get("user_name") or "").strip()
+    if not name or name.lower() == "boss":
+        return default
+    return name
 
 
 def save_assistant_config(assistant_name: str, user_name: str) -> None:
@@ -208,6 +304,13 @@ VOICE_OPTIONS = {
         "pitch": "-15Hz",
         "desc": "Marvel Hindi Dub Ultron with deep pitch drop & metallic vocoder",
     },
+    "Ultron (Tamil)": {
+        "label": "Ultron Tamil (வள்ளுவர் - Deep Cinematic)",
+        "edge_voice": "ta-IN-ValluvarNeural",
+        "live_voice": "Charon",
+        "pitch": "-15Hz",
+        "desc": "Tamil neural Ultron with deep pitch drop & metallic vocoder",
+    },
     "Vision": {
         "label": "Vision (British AI)",
         "edge_voice": "en-GB-RyanNeural",
@@ -257,6 +360,13 @@ VOICE_OPTIONS = {
         "pitch": "+0Hz",
         "desc": "Articulate, natural Hindi & English female neural voice (Swara)",
     },
+    "FRIDAY (Tamil)": {
+        "label": "FRIDAY Tamil (பல்லவி - AI Female)",
+        "edge_voice": "ta-IN-PallaviNeural",
+        "live_voice": "Kore",
+        "pitch": "+0Hz",
+        "desc": "Articulate, natural Tamil & English female neural voice (Pallavi)",
+    },
     "Nova": {
         "label": "Nova (Sleek Synthetic)",
         "edge_voice": "en-US-JennyNeural",
@@ -276,7 +386,9 @@ _LEGACY_VOICES = {
     "kore": "FRIDAY",
     "aoede": "Nova",
     "madhur": "Ultron (Hindi)",
+    "valluvar": "Ultron (Tamil)",
     "swara": "FRIDAY (Hindi)",
+    "pallavi": "FRIDAY (Tamil)",
     "prabhat": "Prabhat",
 }
 
