@@ -38,7 +38,7 @@
 
 ### 1. Clone & Install
 ```bash
-git clone https://github.com/AbuZar-Ansarii/Ultron.git
+git clone https://github.com/venu2512/Ultron.git
 cd "Ultron"
 pip install -r requirements.txt
 ```
