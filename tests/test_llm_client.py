@@ -1,8 +1,16 @@
 import json
+import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
+
+if "requests" not in sys.modules:
+    _stub_requests = types.ModuleType("requests")
+    _stub_requests.post = MagicMock()
+    _stub_requests.get = MagicMock()
+    sys.modules["requests"] = _stub_requests
 
 from core import llm_client
 from memory import config_manager
@@ -50,4 +58,3 @@ class LLMClientFallbackTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
