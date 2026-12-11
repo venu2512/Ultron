@@ -129,7 +129,7 @@ def _speak_alert(player=None) -> None:
     # Direct EdgeTTS fallback
     try:
         from core.tts import create_tts_player
-        p = create_tts_player({"tts_engine": "edgetts"})
+        p = create_tts_player()
         threading.Thread(target=lambda: p.speak(warning), daemon=True).start()
     except Exception as e:
         print(f"[Sentry] TTS speech warning error: {e}")

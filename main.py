@@ -726,7 +726,7 @@ class JarvisLive:
         Returns (full_instruction_text, all_tool_declarations).
         """
         try:
-            _cfg = json.loads(open(API_CONFIG_PATH, encoding="utf-8").read())
+            _cfg = load_api_keys()
             self._asst_name = (_cfg.get("assistant_name") or "Ultron").strip()
             _raw_uname = (_cfg.get("user_name") or "").strip()
             _user_name = "Venu" if (not _raw_uname or _raw_uname.lower() == "boss") else _raw_uname
@@ -1286,7 +1286,7 @@ class JarvisLive:
                     self.set_speaking(True, keep_task=True)
                     try:
                         from core.tts import create_tts_player
-                        player = create_tts_player({"tts_engine": "edgetts"})
+                        player = create_tts_player()
                         await loop.run_in_executor(None, lambda: player.speak(ack, on_level=self.ui.set_audio_level))
                     except Exception as _ae:
                         print(f"[Ultron] Pre-action TTS error: {_ae}")
@@ -1357,7 +1357,7 @@ class JarvisLive:
                 self.set_speaking(True)
                 try:
                     from core.tts import create_tts_player
-                    player = create_tts_player({"tts_engine": "edgetts"})
+                    player = create_tts_player()
                     await loop.run_in_executor(None, lambda: player.speak(reply, on_level=self.ui.set_audio_level))
                 except Exception as _te:
                     print(f"[Ultron] TTS error: {_te}")
@@ -1857,7 +1857,7 @@ class JarvisLive:
                 self.set_speaking(True)
                 try:
                     from core.tts import create_tts_player
-                    player = create_tts_player({"tts_engine": "edgetts"})
+                    player = create_tts_player()
                     loop = asyncio.get_event_loop()
                     await loop.run_in_executor(None, lambda: player.speak(text))
                 except Exception as e:
@@ -2468,7 +2468,7 @@ class JarvisLive:
                                         self.set_speaking(True)
                                         try:
                                             from core.tts import create_tts_player
-                                            player = create_tts_player({"tts_engine": "edgetts"})
+                                            player = create_tts_player()
                                             loop = asyncio.get_event_loop()
                                             await loop.run_in_executor(None, lambda: player.speak(ack, on_level=self.ui.set_audio_level))
                                         finally:
@@ -2726,7 +2726,7 @@ class JarvisLive:
                 self.set_speaking(True)
                 try:
                     from core.tts import create_tts_player
-                    player = create_tts_player({"tts_engine": "edgetts"})
+                    player = create_tts_player()
                     await loop.run_in_executor(None, lambda: player.speak(greeting, on_level=self.ui.set_audio_level))
                 except Exception as _te:
                     print(f"[Ultron] Greeting speech error: {_te}")

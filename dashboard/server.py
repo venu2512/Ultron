@@ -1039,7 +1039,7 @@ class DashboardServer:
             # Speak briefing aloud if possible
             try:
                 from core.tts import create_tts_player
-                p = create_tts_player({"tts_engine": "edgetts"})
+                p = create_tts_player()
                 import threading
                 spoken_brief = analysis[:280].replace("*", "").replace("#", "")
                 threading.Thread(target=lambda: p.speak(spoken_brief), daemon=True).start()
